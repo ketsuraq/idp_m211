@@ -30,7 +30,7 @@ All the timed moves on the upper deck are in UPPER_SIDE, separately for each rac
 
 from constants import (
     BACKWARD_SPEED, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
-    CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
+    CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, START_EXIT_IGNORE_MS, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
     TURN_AROUND_TIMEOUT_MS, TURN_SPEED, TURN_TIMEOUT_MS,
 )
 from state_machine import (
@@ -83,6 +83,16 @@ LANE_READ_MS = 5
 # upper lanes and shorter than the ramp. Too low = a spine gap is taken for the ramp (turns
 # early); too high = the ramp is missed (times out). Check the printed "gap" lines.
 RAMP_GAP_MS = DEPOT_GAP_MS
+
+# Driving out of the start box after the carrying turn at the T: the box can leave the robot
+# pointing off the line. For BOX_EXIT_WATCH_MS after the turn, if BOTH middle sensors see
+# black, curve hard in the direction of the turn until both are back on the line.
+BOX_EXIT_WATCH_MS = 1500        # how long to watch; longer = also catches drift further out
+HARD_CORRECTION_DIFF = 60       # inner wheel slowed by this much (normal steering: 30).
+                                # Higher = tighter curve; FORWARD_SPEED (80) stops the wheel
+HARD_CORRECT_TIMEOUT_MS = 3000  # curve this long without finding the line = stop with an error
+START_BOX_EXIT_LIMIT_MS = 3000  # same give-up time as grab_test.leave_start_box (time spent
+                                # hard correcting is added on top)
 
 ALTERNATE_DEPOT = {
     "left_depot_2_end": "left_depot_1_end",
@@ -556,6 +566,70 @@ def drive_to_ramp_bottom(agv, mission):
     return seen
 
 
+# ---- start box: driving out after the carrying turn at the T ---------------------------
+def hard_correct(agv, direction):
+    """Curve forward hard towards direction until both middle sensors are on the line.
+    Returns the time it took (ms)."""
+    from utime import sleep_ms, ticks_diff, ticks_ms
+
+    print("box exit: centre lost, hard correcting", direction)
+    start = ticks_ms()
+    while True:
+        agv.check_stop_button()
+        r = agv.read_line_sensor()
+        if r[1] and r[2]:
+            break
+        if ticks_diff(ticks_ms(), start) > HARD_CORRECT_TIMEOUT_MS:
+            agv.stop()
+            raise RuntimeError("box exit: line not found while hard correcting")
+        agv.correct(direction, FORWARD_SPEED, HARD_CORRECTION_DIFF)
+        sleep_ms(LANE_READ_MS)
+    agv.forward(FORWARD_SPEED)
+    return ticks_diff(ticks_ms(), start)
+
+
+def leave_start_box_carrying(agv, mission, direction):
+    """grab_test.leave_start_box, plus: for BOX_EXIT_WATCH_MS after the turn, if both middle
+    sensors see black, hard_correct in the direction the robot turned at the T. Junctions are
+    ignored for START_EXIT_IGNORE_MS as before, so the box edge isn't taken for a junction."""
+    from utime import sleep_ms, ticks_diff, ticks_ms
+
+    print("Leaving start box (carrying, turned %s) - ignoring boundary" % direction)
+    agv.forward(FORWARD_SPEED)
+    start = ticks_ms()
+    correcting_ms = 0       # time spent hard correcting, added to the give-up limit
+    clear_count = 0
+    while True:
+        agv.check_stop_button()
+        readings = agv.read_line_sensor()
+        elapsed = ticks_diff(ticks_ms(), start)
+
+        if elapsed < BOX_EXIT_WATCH_MS and not readings[1] and not readings[2]:
+            correcting_ms += hard_correct(agv, direction)
+            continue
+        agv.follow_line(FORWARD_SPEED)   # normal line following, junctions NOT detected
+
+        centred = readings[1] == 1 and readings[2] == 1
+        outer_clear = readings[0] == 0 and readings[3] == 0
+        if elapsed >= START_EXIT_IGNORE_MS and centred and outer_clear:
+            clear_count += 1
+        else:
+            clear_count = 0
+        if clear_count >= CONFIRM_READS:
+            break
+        if elapsed > START_BOX_EXIT_LIMIT_MS + correcting_ms:
+            agv.stop()
+            raise RuntimeError("Could not clear start box")
+        sleep_ms(10)
+
+    print("Start box cleared - normal junction detection enabled")
+    action = mission.on_junction("both")     # passed the box edge
+    if action != "straight":
+        agv.stop()
+        raise RuntimeError("Expected straight at box edge")
+    agv.forward(FORWARD_SPEED)
+
+
 # ---- run -------------------------------------------------------------------------------
 def run(agv, mission):
     """grab_test's driver with upper-specific turnarounds and spine transitions.
@@ -566,6 +640,17 @@ def run(agv, mission):
     original_turn_at_junction = grab_test.turn_at_junction
     original_back_out_and_lower = grab_test.back_out_and_lower
     original_drive_to_junction = grab_test.drive_to_junction
+    original_leave_start_box = grab_test.leave_start_box
+    # Direction of the carrying turn at the start T, for the box exit (None: no such turn)
+    box_turn = {"direction": None}
+
+    def leave_start_box(agv, mission):
+        direction = box_turn["direction"]
+        box_turn["direction"] = None
+        if direction:
+            leave_start_box_carrying(agv, mission, direction)
+        else:
+            original_leave_start_box(agv, mission)      # no box: unchanged
 
     def drive_to_junction(agv, drive):
         if heading_down_to_ramp(mission):    # down the spine: find the ramp by timing
@@ -600,6 +685,8 @@ def run(agv, mission):
                 pre_turn_ms=CARRYING_PRETURN_MS,
                 blind_time_ms=CARRYING_TURN_BLIND_MS,
             )
+            if mission.here == "start":
+                box_turn["direction"] = direction
         else:      # any other turn: unchanged
             original_turn_at_junction(agv, direction, latency, settle_ms)
         skip_lane_passed_in_turn(agv, mission)
@@ -618,6 +705,7 @@ def run(agv, mission):
     grab_test.turn_at_junction = turn_at_junction
     grab_test.turn_around = turn_around
     grab_test.drive_to_junction = drive_to_junction
+    grab_test.leave_start_box = leave_start_box
     try:
         return grab_test.run(
             agv,
@@ -630,5 +718,6 @@ def run(agv, mission):
         grab_test.turn_at_junction = original_turn_at_junction
         grab_test.back_out_and_lower = original_back_out_and_lower
         grab_test.drive_to_junction = original_drive_to_junction
+        grab_test.leave_start_box = original_leave_start_box
 
 
