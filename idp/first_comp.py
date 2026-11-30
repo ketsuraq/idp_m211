@@ -19,6 +19,9 @@ racks). run() swaps these in for grab_test's own moves, only on the upper racks:
   - upper_spine_turn: turning out of a lane onto the spine, heading down to the ramp, with
     its own blind time. skip_lane_passed_in_turn then counts the lane the turn carried the
     sensors past.
+  - heading down to the ramp (to a depot or home): spine crossings are NOT counted.
+    drive_to_ramp_bottom times the gap before each junction; the first gap of at least
+    RAMP_GAP_MS is the ramp, so the junction after it is box_top_edge, whatever the count.
   - finding a lane on the spine (drive_to_lane): EITHER outer sensor on a line counts, and
     steering never pauses (follow_line holds each correction for 100 ms without reading
     the sensors, long enough for a lane to pass under them unseen).
@@ -27,7 +30,7 @@ All the timed moves on the upper deck are in UPPER_SIDE, separately for each rac
 
 from constants import (
     BACKWARD_SPEED, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
-    CONFIRM_READS, CORNER_LATENCY, FORWARD_SPEED, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
+    CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
     TURN_AROUND_TIMEOUT_MS, TURN_SPEED, TURN_TIMEOUT_MS,
 )
 from state_machine import (
@@ -74,6 +77,12 @@ UPPER_SIDE = {
 # (reads are LANE_READ_MS apart). Higher risks missing a lane crossed quickly.
 LANE_CONFIRM_READS = 2
 LANE_READ_MS = 5
+
+# Heading down the spine: the first gap between junctions at least this long is the ramp,
+# and the junction after it is taken as box_top_edge. Must be longer than every gap between
+# upper lanes and shorter than the ramp. Too low = a spine gap is taken for the ramp (turns
+# early); too high = the ramp is missed (times out). Check the printed "gap" lines.
+RAMP_GAP_MS = DEPOT_GAP_MS
 
 ALTERNATE_DEPOT = {
     "left_depot_2_end": "left_depot_1_end",
@@ -495,6 +504,58 @@ def skip_lane_passed_in_turn(agv, mission):
     print("upper: turn carried the sensors past", lane_below, "- counted it")
 
 
+# ---- upper deck: down the spine to the ramp, by timing ---------------------------------
+def heading_down_to_ramp(mission):
+    """True when the robot is on the spine heading S to the ramp, on its way to a depot or
+    home, and the junction at the bottom of the ramp (box_top_edge) is still ahead."""
+    return (
+        mission.state in ("TO_DEPOT", "TO_HOME")
+        and mission.heading == "S"
+        and (mission.here or "").startswith("upper_")
+        and "box_top_edge" in mission.remaining
+    )
+
+
+def drive_to_ramp_bottom(agv, mission):
+    """Follow the spine straight over every crossing without counting them, timing the gap
+    between junctions (from the outer sensors leaving one line to confirming the next). The
+    first junction after a gap of at least RAMP_GAP_MS is the bottom of the ramp: skip the
+    route ahead to box_top_edge, the source of truth from here on. Returns the sides seen,
+    like drive_to_junction, so the driver reports the junction as usual."""
+    from line_following_test import check_timeout, sides
+    from utime import sleep_ms, ticks_diff, ticks_ms
+
+    start = ticks_ms()
+    clear_start = None      # when the outer sensors last left a line (None: not yet)
+    on_junction = False     # currently over a confirmed junction
+    count = 0
+    while True:
+        agv.check_stop_button()
+        r = agv.read_line_sensor()
+        seen = sides(r)
+        if seen:
+            count += 1
+            if count >= CONFIRM_READS and not on_junction:
+                on_junction = True
+                if clear_start is not None:
+                    gap = ticks_diff(ticks_ms(), clear_start)
+                    print("spine: junction after a %d ms gap" % gap)
+                    if gap >= RAMP_GAP_MS:
+                        break
+        else:
+            if on_junction or clear_start is None:
+                clear_start = ticks_ms()
+            on_junction = False
+            count = 0
+        steer_forward(agv, r)
+        check_timeout(agv, start, "the bottom of the ramp")
+        sleep_ms(LANE_READ_MS)
+
+    mission.remaining = mission.remaining[mission.remaining.index("box_top_edge"):]
+    print("ramp found: at box_top_edge")
+    return seen
+
+
 # ---- run -------------------------------------------------------------------------------
 def run(agv, mission):
     """grab_test's driver with upper-specific turnarounds and spine transitions.
@@ -504,6 +565,12 @@ def run(agv, mission):
     original_turn_around = grab_test.turn_around
     original_turn_at_junction = grab_test.turn_at_junction
     original_back_out_and_lower = grab_test.back_out_and_lower
+    original_drive_to_junction = grab_test.drive_to_junction
+
+    def drive_to_junction(agv, drive):
+        if heading_down_to_ramp(mission):    # down the spine: find the ramp by timing
+            return drive_to_ramp_bottom(agv, mission)
+        return original_drive_to_junction(agv, drive)   # anywhere else: unchanged
 
     def back_out_and_lower(agv):
         side = rack_side(mission.here)
@@ -550,6 +617,7 @@ def run(agv, mission):
     grab_test.back_out_and_lower = back_out_and_lower
     grab_test.turn_at_junction = turn_at_junction
     grab_test.turn_around = turn_around
+    grab_test.drive_to_junction = drive_to_junction
     try:
         return grab_test.run(
             agv,
@@ -561,5 +629,6 @@ def run(agv, mission):
         grab_test.turn_around = original_turn_around
         grab_test.turn_at_junction = original_turn_at_junction
         grab_test.back_out_and_lower = original_back_out_and_lower
+        grab_test.drive_to_junction = original_drive_to_junction
 
 
