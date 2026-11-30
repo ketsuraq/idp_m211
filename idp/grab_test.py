@@ -283,9 +283,11 @@ def go_up_ramp(agv, action, wait_for_green_signal=True):
     else:
         turn_at_junction(agv, action, CORNER_LATENCY)
     if wait_for_green_signal:
+        agv.lower()      # arm down while waiting at the traffic light
         print("waiting for green")
         wait_for_green(agv)
         print("green: going up the ramp")
+        agv.lift()       # back up before driving, as the rest of the run expects
     else:
         print("IR wait skipped: going up the ramp")
     pass_junction(agv)   # clear the T's arms; the box edge is then the next junction

@@ -9,6 +9,7 @@ from first_comp import (
     pickup_node, ramp_transition_plan, run, upper_turnaround_direction,
 )
 from state_machine import expected_sides
+from upper_test import UpperMission
 
 
 def arrive_at_branch_end(mission):
@@ -30,9 +31,11 @@ def finish_depot(mission):
 
 
 mission = FirstCompMission()
-assert len(mission.pickups) == 12
-assert mission.pickups[0] == pickup_node("upper_left", 1)
-assert mission.pickups[6] == pickup_node("upper_right", 1)
+assert len(mission.pickups) == 24          # lower left, lower right, upper left, upper right
+assert mission.pickups[0] == pickup_node("left", 1)
+assert mission.pickups[6] == pickup_node("right", 1)
+assert mission.pickups[12] == pickup_node("upper_left", 1)
+assert mission.pickups[18] == pickup_node("upper_right", 1)
 assert mission.pickups[-1] == pickup_node("upper_right", 6)
 assert lane_sensor_on_line([1, 0, 0, 0], "upper_left")
 assert not lane_sensor_on_line([1, 0, 0, 0], "upper_right")
@@ -57,14 +60,17 @@ assert ramp_transition_plan("upper_right_4_end", "upper_right_5_end") == (
 assert ramp_transition_plan("upper_left_2_end", "upper_left_4_end") is None
 assert ramp_transition_plan("upper_left_7_end", "upper_right_1_end") is None
 
+# The rack scenarios below start upstairs: UpperMission is FirstCompMission without the
+# lower racks (upper_test.py).
 # Empty branches keep the scan in the current rack; the next rack follows branch 6.
+mission = UpperMission()
 for number in range(1, 7):
     assert arrive_at_branch_end(mission) == pickup_node("upper_left", number)
     finish_pickup(mission)
 assert mission.pickups[0] == pickup_node("upper_right", 1)
 
 # A successful delivery skips the rest of that rack and starts the next rack.
-mission = FirstCompMission()
+mission = UpperMission()
 assert arrive_at_branch_end(mission) == pickup_node("upper_left", 1)
 finish_pickup(mission, box_found=True, polarity="N")
 assert mission.state == "TO_DEPOT"
@@ -76,7 +82,7 @@ assert mission.pickups[0] == pickup_node("upper_right", 1)
 assert mission.checked == [pickup_node("upper_left", 1)]
 
 # Same-pole deliveries use the alternate depot across the two scanned racks.
-mission = FirstCompMission()
+mission = UpperMission()
 for expected_depot in (
     "right_depot_2_end",
     "right_depot_1_end",
@@ -87,20 +93,20 @@ for expected_depot in (
     finish_depot(mission)
 
 # When both depots are occupied, the first is reused.
-mission = FirstCompMission()
+mission = UpperMission()
 mission.occupied_depots.update(("right_depot_2_end", "right_depot_1_end"))
 arrive_at_branch_end(mission)
 finish_pickup(mission, box_found=True, polarity="S")
 assert mission.remaining[-1] == "right_depot_2_end"
 
 # An unread-pole box left by Grab Test is treated as not taken, so scan the same rack.
-mission = FirstCompMission()
+mission = UpperMission()
 assert arrive_at_branch_end(mission) == pickup_node("upper_left", 1)
 finish_pickup(mission, box_found=False)
 assert mission.pickups[0] == pickup_node("upper_left", 2)
 
 # Nothing taken on the last rack: go home instead of stopping upstairs.
-mission = FirstCompMission(clock=lambda: 0)
+mission = UpperMission(clock=lambda: 0)
 mission.pickups = [pickup_node("upper_right", 6)]
 mission.here = "upper_6"
 mission.heading = "E"
@@ -112,7 +118,7 @@ assert mission.remaining[-1] == "start"
 
 # Time up at an empty branch: go home.
 now = [0]
-mission = FirstCompMission(clock=lambda: now[0])
+mission = UpperMission(clock=lambda: now[0])
 arrive_at_branch_end(mission)
 now[0] = HOME_AT_S
 finish_pickup(mission)
@@ -121,7 +127,7 @@ assert mission.pickups == []
 
 # Time up while picking up a box: deliver it first, then go home.
 now = [0]
-mission = FirstCompMission(clock=lambda: now[0])
+mission = UpperMission(clock=lambda: now[0])
 arrive_at_branch_end(mission)
 now[0] = HOME_AT_S
 finish_pickup(mission, box_found=True, polarity="N")
