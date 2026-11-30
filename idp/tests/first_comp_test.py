@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from first_comp import (
     HOME_AT_S, FirstCompMission, is_depot_entry_target, lane_sensor_on_line,
-    pickup_node, ramp_transition_plan, upper_turnaround_direction,
+    pickup_node, ramp_transition_plan, run, upper_turnaround_direction,
 )
 from state_machine import expected_sides
 
@@ -131,3 +131,41 @@ assert mission.delivered == 1
 assert mission.state == "TO_HOME"
 
 print("FirstCompMission checks passed")
+
+# Carrying-box turns in either direction use the same pre-turn and blind-turn timings.
+import grab_test
+
+original_driver = grab_test.run
+original_turn_at_junction = grab_test.turn_at_junction
+original_back_out_and_lower = grab_test.back_out_and_lower
+original_turn_around = grab_test.turn_around
+turn_calls = []
+
+
+def record_turn(*args, **kwargs):
+    turn_calls.append((args, kwargs))
+
+
+def run_turn_through_wrapper(agv, mission, **kwargs):
+    grab_test.turn_at_junction(agv, "left")
+    grab_test.turn_at_junction(agv, "right")
+
+
+grab_test.run = run_turn_through_wrapper
+grab_test.turn_at_junction = record_turn
+try:
+    carrying_mission = FirstCompMission()
+    carrying_mission.state = "TO_DEPOT"
+    carrying_mission.here = "left_pickup_1_end"
+    carrying_mission.remaining = ["start"]
+    run(None, carrying_mission)
+finally:
+    grab_test.run = original_driver
+    grab_test.turn_at_junction = original_turn_at_junction
+    grab_test.back_out_and_lower = original_back_out_and_lower
+    grab_test.turn_around = original_turn_around
+
+assert [call[0][1] for call in turn_calls] == ["left", "right"]
+assert all(call[1]["pre_turn_ms"] == 300 for call in turn_calls)
+assert all(call[1]["blind_time_ms"] == 400 for call in turn_calls)
+print("Carrying turn checks passed")

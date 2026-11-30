@@ -26,7 +26,7 @@ All the timed moves on the upper deck are in UPPER_SIDE, separately for each rac
 """
 
 from constants import (
-    BACKWARD_SPEED, CARRYING_RIGHT_PRETURN_MS, CARRYING_RIGHT_TURN_BLIND_MS,
+    BACKWARD_SPEED, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
     CONFIRM_READS, CORNER_LATENCY, FORWARD_SPEED, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
     TURN_AROUND_TIMEOUT_MS, TURN_SPEED, TURN_TIMEOUT_MS,
 )
@@ -84,8 +84,6 @@ ALTERNATE_DEPOT = {
     # ("right", tuple(range(1, 7))),
 
 RACKS = (
-    ("left", tuple(range(1, 7))),
-    ("right", tuple(range(1, 7))),
     ("upper_left", tuple(range(1, UPPER_CROSSINGS + 1))),
     ("upper_right", tuple(range(1, UPPER_CROSSINGS + 1))),
 )
@@ -520,8 +518,7 @@ def run(agv, mission):
             upper_spine_turn(agv, direction, latency,
                              UPPER_SIDE[side]["spine_turn_blind_ms"], settle_ms)
         elif (
-            direction == "right"
-            and mission.state == "TO_DEPOT"
+            mission.state == "TO_DEPOT"
             and not (mission.here or "").startswith("upper_")
             and not (
                 mission.remaining
@@ -533,8 +530,8 @@ def run(agv, mission):
                 direction,
                 latency,
                 settle_ms,
-                pre_turn_ms=CARRYING_RIGHT_PRETURN_MS,
-                blind_time_ms=CARRYING_RIGHT_TURN_BLIND_MS,
+                pre_turn_ms=CARRYING_PRETURN_MS,
+                blind_time_ms=CARRYING_TURN_BLIND_MS,
             )
         else:      # any other turn: unchanged
             original_turn_at_junction(agv, direction, latency, settle_ms)

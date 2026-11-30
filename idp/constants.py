@@ -14,9 +14,9 @@ APPROACH_TIME = 1
 
 CORNER_LATENCY = 60 / FORWARD_SPEED  # Time to walk forward after a corner before starting to turn to account for difference in position of wheel and sensors
 
-# Right turns while carrying a box to a depot, outside the upper pickup area.
-CARRYING_RIGHT_PRETURN_MS = 300
-CARRYING_RIGHT_TURN_BLIND_MS = 400
+# Turns while carrying a box to a depot, outside the upper pickup area.
+CARRYING_PRETURN_MS = 300
+CARRYING_TURN_BLIND_MS = 500
 
 # Depot constants
 DEPOT_CORNER_LATENCY = 60 / FORWARD_SPEED  # same, but at the depot junctions
@@ -71,8 +71,8 @@ AMBER_FLASH_MS = 500        # half a flash cycle: 500 ms on, 500 ms off = 1 flas
 
 # Servos (angles 0-270). PLACEHOLDERS: find the real angles by calling
 # agv.hw.height_servo.set_angle(...) / agv.hw.gripper_servo.set_angle(...) from the REPL.
-HEIGHT_DOWN_ANGLE = 150         # height servo: gripper lowered to box level
-HEIGHT_UP_ANGLE = 130          # height servo: carrying, 20 degrees above HEIGHT_DOWN_ANGLE. Rule: the box can't be lifted more than 30 mm
+HEIGHT_DOWN_ANGLE = 140         # height servo: gripper lowered to box level
+HEIGHT_UP_ANGLE = 110          # height servo: carrying, 20 degrees above HEIGHT_DOWN_ANGLE. Rule: the box can't be lifted more than 30 mm
 GRIPPER_OPEN_ANGLE = 110        # gripper servo: jaws open, wide enough to go round the box
 GRIPPER_CLOSED_ANGLE = 190     # gripper servo: holding the box. Too far may strain the servo or crush the box
 SERVO_MOVE_MS = 500           # wait after each servo command so it reaches the angle before the next step. Too short = next move starts early; too long = wastes time
