@@ -69,7 +69,7 @@ def turn_at_junction(
     while True:
         agv.check_stop_button()
         readings = agv.read_line_sensor()
-        if readings[1] and readings[2]:
+        if readings[1] or readings[2]:
             confirm_count += 1
             if confirm_count >= CONFIRM_READS:
                 break
