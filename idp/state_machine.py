@@ -8,6 +8,8 @@ Compass convention (stand at the start box facing the ramp):
     E = right                       W = left
 """
 
+from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
+
 DIRS = ["N", "E", "S", "W"]          # clockwise
 OPPOSITE = {"N": "S", "S": "N", "E": "W", "W": "E"}
 STOP_ON_MISMATCH = True              # testing: stop if a junction doesn't look like the map says

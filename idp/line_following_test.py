@@ -7,6 +7,7 @@ This file only DRIVES. Every decision (which way to turn, what to do next) comes
 state_machine.Mission. See docs/navigation.md and docs/turnaround_test.md.
 """
 
+from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
 from agv import AGV
 from constants import *
 from state_machine import Mission, OPPOSITE, expected_sides

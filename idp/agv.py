@@ -5,6 +5,12 @@ from constants import *
 from utime import sleep_ms, ticks_diff, ticks_ms
 
 
+class StopButtonPressed(KeyboardInterrupt):
+    """Raised when the robot's own stop button is pressed during a mission. A subclass of
+    KeyboardInterrupt, so code that catches KeyboardInterrupt still stops on it; main.py
+    catches this one separately, so that Ctrl-C from the computer can be told apart."""
+
+
 class AGV:
     """Control the AGV's motors and sensors. Navigation decisions live in state_machine.Mission."""
 
@@ -92,7 +98,7 @@ class AGV:
         """Stop the robot if the button is pressed during a mission."""
         if self.mission_running and self.button_clicked():
             self.stop()
-            raise KeyboardInterrupt
+            raise StopButtonPressed
 
     def interruptible_sleep(self, milliseconds):
         """Sleep while checking whether the stop button was pressed."""

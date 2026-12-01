@@ -20,6 +20,7 @@ Needs these files on the Pico: grab_test.py, line_following_test.py, state_machi
 constants.py, agv.py, hardware.py, VL53L0X.py.
 """
 
+from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
 from agv import AGV
 from constants import *
 from line_following_test import (

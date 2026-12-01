@@ -29,6 +29,7 @@ racks). run() swaps these in for grab_test's own moves, only on the upper racks:
 All the timed moves on the upper deck are in UPPER_SIDE, separately for each rack.
 """
 
+from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
 from constants import (
     BACKWARD_SPEED, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
     CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, START_EXIT_IGNORE_MS, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,

@@ -1,4 +1,5 @@
 # Hardware initialization and management
+from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
 from machine import ADC, Pin, PWM, I2C, Timer
 from utime import sleep_ms
 from constants import *

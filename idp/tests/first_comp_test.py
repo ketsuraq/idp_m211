@@ -8,12 +8,7 @@ from first_comp import (
     HOME_AT_S, FirstCompMission, is_depot_entry_target, lane_sensor_on_line,
     pickup_node, ramp_transition_plan, run, spine_junction, upper_turnaround_direction,
 )
-<<<<<<< HEAD
-from state_machine import expected_sides, route
-from upper_test import UpperMission
-=======
 from state_machine import expected_sides
->>>>>>> parent of dc50416 (Gipper logic done, issues with line following)
 
 
 def arrive_at_branch_end(mission):

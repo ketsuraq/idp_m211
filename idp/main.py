@@ -4,7 +4,9 @@ robot does). Start in the start box, facing the ramp, and press the button.
 main.py runs by itself when the Pico powers up, so the countdown gives time to let go.
 """
 
-from agv import AGV
+import print_log
+from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
+from agv import AGV, StopButtonPressed
 # from competition_1 import CompetitionMission, run
 # from grab_test import AFTER_DROP, SCAN_PLAN, GrabMission, run
 from first_comp import FirstCompMission, run
@@ -37,8 +39,10 @@ def main():
         try:
             run(agv, mission)
 
-        except KeyboardInterrupt:
+        except StopButtonPressed:
             print("Mission stopped by button")
+        # Ctrl-C from the computer is a plain KeyboardInterrupt: not caught here, so it
+        # runs the finally below (motors off) and then reaches the dump at the bottom
 
         except Exception as e:
             print("Error:", e)
@@ -57,5 +61,8 @@ def main():
             sleep_ms(20)
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:   # Ctrl-C (stopping the file), not the robot's button
+        print_log.dump()
 
