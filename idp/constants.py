@@ -86,7 +86,7 @@ AMBER_FLASH_MS = 500        # half a flash cycle: 500 ms on, 500 ms off = 1 flas
 HEIGHT_DOWN_ANGLE = 75         # height servo: gripper lowered to box level
 HEIGHT_UP_ANGLE = 20          # height servo: carrying, 20 degrees above HEIGHT_DOWN_ANGLE. Rule: the box can't be lifted more than 30 mm
 GRIPPER_OPEN_ANGLE = 130        # gripper servo: jaws open, wide enough to go round the box
-GRIPPER_CLOSED_ANGLE = 70     # gripper servo: holding the box. Too far may strain the servo or crush the box
+GRIPPER_CLOSED_ANGLE = 50     # gripper servo: holding the box. Too far may strain the servo or crush the box
 SERVO_MOVE_MS = 500           # wait after each servo command so it reaches the angle before the next step. Too short = next move starts early; too long = wastes time
 
 
