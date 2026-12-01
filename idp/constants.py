@@ -1,10 +1,10 @@
 """Shared configuration values for AGV control."""
 
 # Motor speed ceilings.
-FORWARD_SPEED = 80
+FORWARD_SPEED = 100
 BACKWARD_SPEED = FORWARD_SPEED
-TURN_SPEED = 80
-CORRECTION_DIFF = 30   # steering strength when line following; must stay below the driving speed
+TURN_SPEED = 100
+CORRECTION_DIFF = 40   # steering strength when line following; must stay below the driving speed
 LEFT_SPEED_MULTIPLIER = 1   # left wheel is weaker: every left wheel speed is multiplied by this
 
 TURN_TIME = 55 / TURN_SPEED   # blind part of a junction turn (gets the sensors off the old line)
@@ -12,14 +12,14 @@ TURN_TIME = 55 / TURN_SPEED   # blind part of a junction turn (gets the sensors 
 APPROACH_SPEED = 50
 APPROACH_TIME = 1
 
-CORNER_LATENCY = 60 / FORWARD_SPEED  # Time to walk forward after a corner before starting to turn to account for difference in position of wheel and sensors
+CORNER_LATENCY = 55 / FORWARD_SPEED  # Time to walk forward after a corner before starting to turn to account for difference in position of wheel and sensors
 
 # Turns while carrying a box to a depot, outside the upper pickup area.
 CARRYING_PRETURN_MS = 300
-CARRYING_TURN_BLIND_MS = 500
+CARRYING_TURN_BLIND_MS = 300
 
 # Depot constants
-DEPOT_CORNER_LATENCY = 60 / FORWARD_SPEED  # same, but at the depot junctions
+DEPOT_CORNER_LATENCY = 55 / FORWARD_SPEED  # same, but at the depot junctions
 DEPOT_BACKWARDS_TIME = 35 / BACKWARD_SPEED  # back up this far after dropping off a pickup, then turn right or left straight away
 
 # Junction detection
@@ -35,7 +35,7 @@ START_FOLLOW_MS = 2000
 # Turning around at the end of a branch, instead of reversing out (see docs/turnaround_test.md)
 TURN_AROUND_BACK_MS = 40000 / FORWARD_SPEED            # pickups only: back up (line following) this long first
 TURN_AROUND_SPEED = TURN_SPEED * 2   # spin at double speed
-TURN_AROUND_BLIND_TIME = TURN_TIME * 3.6 / 2   # blind part of the spin, halved for the double speed
+TURN_AROUND_BLIND_TIME = TURN_TIME * 4.6 / 2   # blind part of the spin, halved for the double speed
 TURN_AROUND_TIMEOUT_MS = 30000       # keep spinning to search for the line this long before giving up
 
 DEPOT_GAP_MS = 100000 / FORWARD_SPEED 
@@ -76,6 +76,7 @@ HEIGHT_UP_ANGLE = 20          # height servo: carrying, 20 degrees above HEIGHT_
 GRIPPER_OPEN_ANGLE = 130        # gripper servo: jaws open, wide enough to go round the box
 GRIPPER_CLOSED_ANGLE = 70     # gripper servo: holding the box. Too far may strain the servo or crush the box
 SERVO_MOVE_MS = 500           # wait after each servo command so it reaches the angle before the next step. Too short = next move starts early; too long = wastes time
+
 
 
 

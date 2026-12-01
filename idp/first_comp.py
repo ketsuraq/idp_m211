@@ -56,7 +56,7 @@ UPPER_SIDE = {
         "turn_in_overshoot_ms": 50,   # keep turning this long after finding the next lane
         # the 180 at the end of a lane (after a grab, or at the last lane of the rack)
         "turn_around_back_ms": 500,   # back up before the spin
-        "turn_around_blind_ms": 1100, # blind part of the spin: RAISE if it stops on another line
+        "turn_around_blind_ms": 1300, # blind part of the spin: RAISE if it stops on another line
         "turn_around_direction": "right",   # prior direction for empty-lane fallback
         # turning out of a lane onto the spine, heading down to the ramp (turns right)
         "spine_turn_blind_ms": 662,   # blind part of the turn (was the shared TURN_TIME)
@@ -67,7 +67,7 @@ UPPER_SIDE = {
         "after_pivot_back_ms": 500,
         "turn_in_overshoot_ms": 50,
         "turn_around_back_ms": 500,
-        "turn_around_blind_ms": 1100,
+        "turn_around_blind_ms": 1300,
         "turn_around_direction": "left",
         "spine_turn_blind_ms": 862,   # turns left onto the spine
     },

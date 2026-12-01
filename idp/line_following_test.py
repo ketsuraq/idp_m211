@@ -195,8 +195,11 @@ def drive_to_depot(agv):
 def recheck(agv, mission, seen):
     """If the junction doesn't look as expected, keep the current motor action for up to
     RECHECK_MS, re-reading the sensors until it does. Sides add up over time: "right" seen
-    earlier plus "left" now counts as "both" (robot crossing the line at an angle)."""
+    earlier plus "left" now counts as "both" (robot crossing the line at an angle). When
+    both sides are expected, one confirmed outer sensor is enough to accept the junction."""
     expected = expected_sides(mission.remaining[0], mission.heading)
+    if expected == "both" and seen in ("left", "right"):
+        return "both"
     start = ticks_ms()
     while seen != expected and ticks_diff(ticks_ms(), start) < RECHECK_MS:
         sleep_ms(10)
