@@ -287,12 +287,13 @@ def go_up_ramp(agv, action, wait_for_green_signal=True):
         stop_in_box(agv)
     else:
         turn_at_junction(agv, action, CORNER_LATENCY)
+    # Arm down from here: up the ramp and over the upper deck. collect() only lifts it
+    # after gripping a box (a drop lifts it again too).
+    agv.lower()
     if wait_for_green_signal:
-        agv.lower()      # arm down while waiting at the traffic light
         print("waiting for green")
         wait_for_green(agv)
         print("green: going up the ramp")
-        agv.lift()       # back up before driving, as the rest of the run expects
     else:
         print("IR wait skipped: going up the ramp")
     pass_junction(agv)   # clear the T's arms; the box edge is then the next junction
@@ -314,6 +315,7 @@ def run(agv, mission, wait_for_green_signal=True, ramp_pickup_transition=None):
 def _drive(agv, mission, wait_for_green_signal=True, ramp_pickup_transition=None):
     """Drive the mission from the start box. Same as line_following_test.run, except
     that pickup branches are driven with follow_branch (notes whether there's a box)."""
+    agv.line_side = None   # forget where the line was at the end of the last run
     agv.lift()           # no box yet: arm raised
     agv.open_gripper()   # and gripper open, ready to close on the first box
     start = ticks_ms()

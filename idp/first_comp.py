@@ -82,19 +82,19 @@ UPPER_SIDE = {
 # tune on the table. The right rack's lanes go W like upper_left's, the left rack's go E.
 LOWER_SIDE = {
     "right": {
-        "backout_ms": 1000,           # reverse from the branch end until the axle is on the spine
+        "backout_ms": 800,           # reverse from the branch end until the axle is on the spine
         "pivot": "right",
         "pivot_ms": 900,              # pivots right (upper_left, also right, uses 900)
         "lane_sensor": 0,
         "after_pivot_back_ms": 300,   # short reverse after the pivot
-        "turn_in_overshoot_ms": 50,
+        "turn_in _overshoot_ms": 50,
     },
     "left": {
-        "backout_ms": 1000,
+        "backout_ms": 800,
         "pivot": "left",
-        "pivot_ms": 900,              # pivots left (upper_right, also left, needed 1100)
+        "pivot_ms": 950,              # pivots left (upper_right, also left, needed 1100)
         "lane_sensor": 3,
-        "after_pivot_back_ms": 100,
+        "after_pivot_back_ms": 300,
         "turn_in_overshoot_ms": 50,
     },
 }

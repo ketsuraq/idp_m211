@@ -15,14 +15,21 @@ class AGV:
         self.last_button_press = ticks_ms()
         self.button_was_pressed = False
         self.mission_running = False
+        # Side ("left"/"right") the line was last seen on, for follow_line to steer back
+        # towards when no sensor sees it. None = drive straight on.
+        self.line_side = None
 
     def forward(self, speed=FORWARD_SPEED):
         """Drive both motors forward at ``speed`` percent."""
+        self.line_side = None   # driving straight on purpose (e.g. across a corner)
         self.hw.motor1.Forward(speed)
         self.hw.motor2.Forward(speed)
 
     def turn(self, direction, speed=TURN_SPEED):
         """Turn in the requested ``left`` or ``right`` direction at ``speed`` percent."""
+        # A turn stops on the new line but carries on a little: if the line is then lost,
+        # it is behind the turn, on the other side
+        self.line_side = "right" if direction == "left" else "left"
         if direction == "left":
             self.hw.motor1.Reverse(speed)
             self.hw.motor2.Forward(speed)
@@ -32,6 +39,7 @@ class AGV:
             self.hw.motor2.Reverse(speed)
 
     def correct(self, direction, speed=FORWARD_SPEED, correction = CORRECTION_DIFF):
+        self.line_side = direction   # steering towards the line: it is on this side
         # goes to the left: slow the left wheel (speeding up the other would hit the 100 cap)
         if direction == "left":
             self.hw.motor1.Forward(speed - correction)
@@ -141,6 +149,15 @@ class AGV:
         elif config == "right correction":
             self.correct("right", speed)
             sleep_ms(100)
+
+        elif config == "line lost":
+            # Never sit still here: the motors may be stopped (every turn ends with
+            # stop()). Steer back towards where the line was last seen, else straight on.
+            if self.line_side:
+                self.correct(self.line_side, speed)
+            else:
+                self.hw.motor1.Forward(speed)
+                self.hw.motor2.Forward(speed)
 
         return config
 
