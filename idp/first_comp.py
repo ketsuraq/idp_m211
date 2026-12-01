@@ -50,26 +50,26 @@ HOME_AT_S = 240
 UPPER_SIDE = {
     "upper_left": {
         # moving on from an EMPTY lane to the next lane of the same rack
-        "backout_ms": 1300,           # reverse out of the lane until the axle is on the spine
-        "pivot_ms": 900,              # 90 degree pivot to face up the spine (pivots right)
-        "after_pivot_back_ms": 650,   # reverse after the pivot, before driving to the next lane
-        "turn_in_overshoot_ms": 50,   # keep turning this long after finding the next lane
+        "backout_ms": 1000,           # reverse out of the lane until the axle is on the spine
+        "pivot_ms": 800,              # 90 degree pivot to face up the spine (pivots right)
+        "after_pivot_back_ms": 500,   # reverse after the pivot, before driving to the next lane
+        "turn_in_overshoot_ms": 20,   # keep turning this long after finding the next lane
         # the 180 at the end of a lane (after a grab, or at the last lane of the rack)
-        "turn_around_back_ms": 500,   # back up before the spin
-        "turn_around_blind_ms": 1300, # blind part of the spin: RAISE if it stops on another line
+        "turn_around_back_ms": 400,   # back up before the spin
+        "turn_around_blind_ms": 1000, # blind part of the spin: RAISE if it stops on another line
         "turn_around_direction": "right",   # prior direction for empty-lane fallback
         # turning out of a lane onto the spine, heading down to the ramp (turns right)
-        "spine_turn_blind_ms": 662,   # blind part of the turn (was the shared TURN_TIME)
+        "spine_turn_blind_ms": 550,   # blind part of the turn (was the shared TURN_TIME)
     },
     "upper_right": {
-        "backout_ms": 1300,
-        "pivot_ms": 1100,             # pivots left
-        "after_pivot_back_ms": 500,
-        "turn_in_overshoot_ms": 50,
-        "turn_around_back_ms": 500,
-        "turn_around_blind_ms": 1300,
+        "backout_ms": 1000,
+        "pivot_ms": 900,              # pivots left
+        "after_pivot_back_ms": 450,
+        "turn_in_overshoot_ms": 20,
+        "turn_around_back_ms": 400,
+        "turn_around_blind_ms": 1000,
         "turn_around_direction": "left",
-        "spine_turn_blind_ms": 862,   # turns left onto the spine
+        "spine_turn_blind_ms": 700,   # turns left onto the spine
     },
 }
 

@@ -119,16 +119,34 @@ def follow_branch(agv, skip_initial_junction=False):
     A box counts once the distance is below BOX_DETECT_MM on BOX_CONFIRM_READS reads in
     a row; the robot keeps going to the end either way, so every branch finishes in the
     same place. After a ramp transition, skip the junction bar before checking for the
-    branch end. Returns (found, mm): mm is the reading that confirmed the box, or None."""
+    branch end. Returns (found, mm): mm is the reading that confirmed the box, or None.
+    Speed: FORWARD_SPEED at first, then BRANCH_SPEED once BRANCH_FAST_MS has passed or
+    the box is seen, whichever is first (see constants.py)."""
     end_count = 0
     box_count = 0
     found_mm = None
     start = ticks_ms()
+    slow = False   # True once slowed down; it stays slow to the end of the branch
+
+    def drive_settings():
+        """(speed, correction) for this point in the branch. Switches to slow (once, with a
+        log line saying why) after BRANCH_FAST_MS or when the box has been seen."""
+        nonlocal slow
+        if not slow:
+            elapsed = ticks_diff(ticks_ms(), start)
+            if found_mm is not None or elapsed >= BRANCH_FAST_MS:
+                slow = True
+                reason = "box seen" if found_mm is not None else "after %d ms" % elapsed
+                print("branch: slowing down (%s)" % reason)
+        if slow:
+            return BRANCH_SPEED, BRANCH_CORRECTION_DIFF
+        return FORWARD_SPEED, CORRECTION_DIFF
+
     if skip_initial_junction:
-        agv.forward(FORWARD_SPEED)
+        agv.forward(drive_settings()[0])
         while all(agv.read_line_sensor()):
             agv.check_stop_button()
-            agv.follow_line(FORWARD_SPEED)
+            agv.follow_line(*drive_settings())
             check_timeout(agv, start, "the start of the upper pickup branch")
             sleep_ms(10)
 
@@ -149,7 +167,7 @@ def follow_branch(agv, skip_initial_junction=False):
                 return found_mm is not None, found_mm
         else:
             end_count = 0
-            agv.follow_line(FORWARD_SPEED)
+            agv.follow_line(*drive_settings())
         check_timeout(agv, start, "the end of the branch")
         sleep_ms(10)
 

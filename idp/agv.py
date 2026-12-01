@@ -133,7 +133,9 @@ class AGV:
         else:
             return "unknown"
 
-    def follow_line(self, speed=FORWARD_SPEED):
+    def follow_line(self, speed=FORWARD_SPEED, correction=CORRECTION_DIFF):
+        """One line-following step. correction is the steering strength passed to correct();
+        pass a smaller one at a lower speed to keep the same steering ratio."""
         readings = self.read_line_sensor()
         config = self.identify_config(readings)
 
@@ -141,11 +143,11 @@ class AGV:
             self.forward(speed)
 
         elif config == "left correction":
-            self.correct("left", speed)
+            self.correct("left", speed, correction)
             sleep_ms(100)
 
         elif config == "right correction":
-            self.correct("right", speed)
+            self.correct("right", speed, correction)
             sleep_ms(100)
 
         return config

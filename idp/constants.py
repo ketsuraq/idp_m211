@@ -7,6 +7,17 @@ TURN_SPEED = 100
 CORRECTION_DIFF = 40   # steering strength when line following; must stay below the driving speed
 LEFT_SPEED_MULTIPLIER = 1   # left wheel is weaker: every left wheel speed is multiplied by this
 
+# Going down a pickup branch: fast at first, then slow for the end (grab_test.follow_branch)
+BRANCH_SPEED = 60          # speed down a pickup branch once slowed. Lower = more consistent
+                           # stop at the end, but slower; too low and the wheels stall
+BRANCH_FAST_MS = 800       # drive at FORWARD_SPEED this long after entering a branch, then slow
+                           # down (sooner if the box is seen). Must be shorter than the time to
+                           # drive the shortest lane at full speed; too long = still fast at the
+                           # end. PLACEHOLDER: tune with the print log's timestamps
+BRANCH_CORRECTION_DIFF = CORRECTION_DIFF * BRANCH_SPEED / FORWARD_SPEED
+                           # steering strength at BRANCH_SPEED: keeps the same inner/outer wheel
+                           # ratio as at full speed. Worked out from the others, don't tune by hand
+
 TURN_TIME = 55 / TURN_SPEED   # blind part of a junction turn (gets the sensors off the old line)
 
 APPROACH_SPEED = 50
@@ -39,7 +50,7 @@ TURN_AROUND_BLIND_TIME = TURN_TIME * 4.6 / 2   # blind part of the spin, halved 
 TURN_AROUND_TIMEOUT_MS = 30000       # keep spinning to search for the line this long before giving up
 
 DEPOT_GAP_MS = 100000 / FORWARD_SPEED 
-BETWEEN_PICKUP_BACK_MS = 25000 / FORWARD_SPEED
+BETWEEN_PICKUP_BACK_MS = 23000 / FORWARD_SPEED
 
 START_EXIT_IGNORE_MS = 2000
 
@@ -70,7 +81,7 @@ AMBER_FLASH_MS = 500        # half a flash cycle: 500 ms on, 500 ms off = 1 flas
                             # Lower = faster flashing
 
 # Servos (angles 0-270). PLACEHOLDERS: find the real angles by calling
-# agv.hw.height_servo.set_angle(...) / agv.hw.gripper_servo.set_angle(...) from the REPL.
+    # agv.hw.height_servo.set_angle(...) / agv.hw.gripper_servo.set_angle(...) from the REPL.
 HEIGHT_DOWN_ANGLE = 75         # height servo: gripper lowered to box level
 HEIGHT_UP_ANGLE = 20          # height servo: carrying, 20 degrees above HEIGHT_DOWN_ANGLE. Rule: the box can't be lifted more than 30 mm
 GRIPPER_OPEN_ANGLE = 130        # gripper servo: jaws open, wide enough to go round the box
