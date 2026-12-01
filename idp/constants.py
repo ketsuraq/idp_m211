@@ -27,6 +27,7 @@ CORNER_LATENCY = 55 / FORWARD_SPEED  # Time to walk forward after a corner befor
 
 # Turns while carrying a box to a depot, outside the upper pickup area.
 CARRYING_PRETURN_MS = 300
+CARRYING_FORWARD_MS = 400
 CARRYING_TURN_BLIND_MS = 300
 
 # Depot constants

@@ -30,7 +30,7 @@ All the timed moves on the upper deck are in UPPER_SIDE, separately for each rac
 
 from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
 from constants import (
-    BACKWARD_SPEED, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
+    BACKWARD_SPEED, CARRYING_FORWARD_MS, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
     CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, START_EXIT_IGNORE_MS, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
     TURN_AROUND_TIMEOUT_MS, TURN_SPEED, TURN_TIMEOUT_MS,
 )
@@ -680,7 +680,7 @@ def run(agv, mission):
             original_turn_at_junction(
                 agv,
                 direction,
-                latency,
+                CARRYING_FORWARD_MS / 1000,
                 settle_ms,
                 pre_turn_ms=CARRYING_PRETURN_MS,
                 blind_time_ms=CARRYING_TURN_BLIND_MS,
