@@ -6,9 +6,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from first_comp import (
     HOME_AT_S, FirstCompMission, is_depot_entry_target, lane_sensor_on_line,
-    pickup_node, ramp_transition_plan, run, upper_turnaround_direction,
+    pickup_node, ramp_transition_plan, run, spine_junction, upper_turnaround_direction,
 )
-from state_machine import expected_sides
+from state_machine import expected_sides, route
 from upper_test import UpperMission
 
 
@@ -59,6 +59,31 @@ assert ramp_transition_plan("upper_right_4_end", "upper_right_5_end") == (
 )
 assert ramp_transition_plan("upper_left_2_end", "upper_left_4_end") is None
 assert ramp_transition_plan("upper_left_7_end", "upper_right_1_end") is None
+# Lower racks: the same move between branches; each rack pivots towards its higher branches
+assert ramp_transition_plan("left_pickup_1_end", "left_pickup_2_end") == ("left", 1, "left")
+assert ramp_transition_plan("right_pickup_3_end", "right_pickup_4_end") == ("right", 3, "right")
+assert ramp_transition_plan("left_pickup_6_end", "right_pickup_1_end") is None
+assert ramp_transition_plan("right_pickup_2_end", "right_pickup_4_end") is None
+assert lane_sensor_on_line([1, 0, 0, 0], "right")        # right rack: lanes on the left (W)
+assert not lane_sensor_on_line([1, 0, 0, 0], "left")
+assert lane_sensor_on_line([0, 0, 0, 1], "left")
+assert spine_junction("left", 2) == "left_pickup_2"
+assert spine_junction("upper_right", 2) == "upper_2"
+
+# The mission agrees with the lower move: at an empty branch, the junction behind is the
+# spine junction (pivot), then the next junction is turned into.
+for side, pivot, turn_in in (("left", "left", "right"), ("right", "right", "left")):
+    mission = FirstCompMission(clock=lambda: 0)
+    if side == "right":
+        mission.pickups = mission.pickups[6:]
+        mission.remaining = route("start", mission.pickups[0])
+    assert arrive_at_branch_end(mission) == pickup_node(side, 1)
+    finish_pickup(mission)
+    s, number, plan_pivot = ramp_transition_plan(mission.here, mission.pickups[0])
+    assert mission.remaining[:2] == [spine_junction(s, number), spine_junction(s, number + 1)]
+    assert mission.on_junction(expected_sides(mission.remaining[0], mission.heading)) == plan_pivot == pivot
+    assert mission.on_junction(expected_sides(mission.remaining[0], mission.heading)) == turn_in
+    assert mission.expecting_line_end() and mission.remaining[0] == pickup_node(side, 2)
 
 # The rack scenarios below start upstairs: UpperMission is FirstCompMission without the
 # lower racks (upper_test.py).

@@ -43,6 +43,11 @@ BETWEEN_PICKUP_BACK_MS = 25000 / FORWARD_SPEED
 
 START_EXIT_IGNORE_MS = 2000
 
+# After turning straight into the next lane (no 180), drive this long before an end of
+# line (all black or all white) counts as the branch end. The turn can leave the sensors
+# over the spine or just off the lane. Must be shorter than driving the shortest lane.
+BRANCH_START_IGNORE_MS = 500
+
 
 # Start/stop button
 BUTTON_DEBOUNCE_MS = 200    # presses within this long of the last accepted one are ignored (contact bounce).
