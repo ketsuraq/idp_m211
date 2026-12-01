@@ -45,7 +45,7 @@ TURN_ALIGN_SETTLE_MS = 0    # keep turning after the middle sensors confirm the 
 START_FOLLOW_MS = 2000
 
 # Turning around at the end of a branch, instead of reversing out (see docs/turnaround_test.md)
-TURN_AROUND_BACK_MS = 40000 / FORWARD_SPEED            # pickups only: back up (line following) this long first
+TURN_AROUND_BACK_MS = 45000 / FORWARD_SPEED            # pickups only: back up (line following) this long first
 TURN_AROUND_SPEED = TURN_SPEED * 2   # spin at double speed
 TURN_AROUND_BLIND_TIME = TURN_TIME * 4.6 / 2   # blind part of the spin, halved for the double speed
 TURN_AROUND_TIMEOUT_MS = 30000       # keep spinning to search for the line this long before giving up
@@ -60,7 +60,7 @@ START_EXIT_IGNORE_MS = 2000
 # seam or a tilt on the slope counting as a junction. Set it a little below the shortest
 # "ramp leg took ... ms" printed on a real run: too high and the robot drives past
 # upper_1 / the box edge without noticing it. 0 = off (every reading counts, as before).
-RAMP_IGNORE_MS = 0
+RAMP_IGNORE_MS = 2000
 
 
 # Start/stop button

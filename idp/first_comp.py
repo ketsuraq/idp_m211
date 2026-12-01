@@ -22,6 +22,7 @@ racks). run() swaps these in for grab_test's own moves, only on the upper racks:
   - heading down to the ramp (to a depot or home): spine crossings are NOT counted.
     drive_to_ramp_bottom times the gap before each junction; the first gap of at least
     RAMP_GAP_MS is the ramp, so the junction after it is box_top_edge, whatever the count.
+  - after the green signal, follow the ramp without junction detection for RAMP_IGNORE_MS.
   - finding a lane on the spine (drive_to_lane): EITHER outer sensor on a line counts, and
     steering never pauses (follow_line holds each correction for 100 ms without reading
     the sensors, long enough for a lane to pass under them unseen).
@@ -31,7 +32,8 @@ All the timed moves on the upper deck are in UPPER_SIDE, separately for each rac
 from print_log import log_print as print   # every print is also kept in a log (see print_log.py)
 from constants import (
     BACKWARD_SPEED, CARRYING_FORWARD_MS, CARRYING_PRETURN_MS, CARRYING_TURN_BLIND_MS,
-    CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, START_EXIT_IGNORE_MS, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
+    CONFIRM_READS, CORNER_LATENCY, DEPOT_GAP_MS, FORWARD_SPEED, RAMP_IGNORE_MS,
+    START_EXIT_IGNORE_MS, TURN_ALIGN_SETTLE_MS, TURN_AROUND_SPEED,
     TURN_AROUND_TIMEOUT_MS, TURN_SPEED, TURN_TIMEOUT_MS,
 )
 from state_machine import (
@@ -526,6 +528,17 @@ def heading_down_to_ramp(mission):
     )
 
 
+def follow_ramp_ignore_window(agv, start_ms):
+    """Follow the ramp without looking for junctions for the remaining ignore window."""
+    from utime import sleep_ms, ticks_diff, ticks_ms
+
+    agv.forward(FORWARD_SPEED)
+    while ticks_diff(ticks_ms(), start_ms) < RAMP_IGNORE_MS:
+        agv.check_stop_button()
+        agv.follow_line(FORWARD_SPEED)
+        sleep_ms(10)
+
+
 def drive_to_ramp_bottom(agv, mission):
     """Follow the spine straight over every crossing without counting them, timing the gap
     between junctions (from the outer sensors leaving one line to confirming the next). The
@@ -638,6 +651,7 @@ def run(agv, mission):
 
     original_turn_around = grab_test.turn_around
     original_turn_at_junction = grab_test.turn_at_junction
+    original_go_up_ramp = grab_test.go_up_ramp
     original_back_out_and_lower = grab_test.back_out_and_lower
     original_drive_to_junction = grab_test.drive_to_junction
     original_leave_start_box = grab_test.leave_start_box
@@ -651,6 +665,26 @@ def run(agv, mission):
             leave_start_box_carrying(agv, mission, direction)
         else:
             original_leave_start_box(agv, mission)      # no box: unchanged
+
+    def go_up_ramp(agv, action, wait_for_green_signal=True):
+        from utime import ticks_ms
+
+        if action == "straight":
+            grab_test.stop_in_box(agv)
+        else:
+            grab_test.turn_at_junction(agv, action, CORNER_LATENCY)
+
+        if wait_for_green_signal:
+            agv.lower()
+            print("waiting for green")
+            grab_test.wait_for_green(agv)
+            print("green: going up the ramp")
+        else:
+            print("IR wait skipped: going up the ramp")
+
+        ramp_start = ticks_ms()
+        grab_test.pass_junction(agv)
+        follow_ramp_ignore_window(agv, ramp_start)
 
     def drive_to_junction(agv, drive):
         if heading_down_to_ramp(mission):    # down the spine: find the ramp by timing
@@ -702,6 +736,7 @@ def run(agv, mission):
             original_turn_around(agv, back_up)       # anywhere else: unchanged
 
     grab_test.back_out_and_lower = back_out_and_lower
+    grab_test.go_up_ramp = go_up_ramp
     grab_test.turn_at_junction = turn_at_junction
     grab_test.turn_around = turn_around
     grab_test.drive_to_junction = drive_to_junction
@@ -715,6 +750,7 @@ def run(agv, mission):
         )
     finally:
         grab_test.turn_around = original_turn_around
+        grab_test.go_up_ramp = original_go_up_ramp
         grab_test.turn_at_junction = original_turn_at_junction
         grab_test.back_out_and_lower = original_back_out_and_lower
         grab_test.drive_to_junction = original_drive_to_junction

@@ -2,11 +2,12 @@
 
 import os
 import sys
+import types
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from first_comp import (
-    HOME_AT_S, FirstCompMission, is_depot_entry_target, lane_sensor_on_line,
-    pickup_node, ramp_transition_plan, run, upper_turnaround_direction,
+    HOME_AT_S, FirstCompMission, follow_ramp_ignore_window, is_depot_entry_target,
+    lane_sensor_on_line, pickup_node, ramp_transition_plan, run, upper_turnaround_direction,
 )
 from state_machine import expected_sides
 from upper_test import UpperMission
@@ -175,3 +176,44 @@ assert [call[0][1] for call in turn_calls] == ["left", "right"]
 assert all(call[1]["pre_turn_ms"] == 300 for call in turn_calls)
 assert all(call[1]["blind_time_ms"] == 400 for call in turn_calls)
 print("Carrying turn checks passed")
+
+
+clock = [0]
+fake_utime = types.ModuleType("utime")
+fake_utime.ticks_ms = lambda: clock[0]
+fake_utime.ticks_diff = lambda current, start: current - start
+fake_utime.sleep_ms = lambda duration: clock.__setitem__(0, clock[0] + duration)
+
+
+class RampAgv:
+    def __init__(self):
+        self.follow_calls = 0
+        self.stop_checks = 0
+        self.forward_calls = 0
+
+    def forward(self, speed):
+        self.forward_calls += 1
+
+    def check_stop_button(self):
+        self.stop_checks += 1
+
+    def follow_line(self, speed):
+        self.follow_calls += 1
+
+
+previous_utime = sys.modules.get("utime")
+sys.modules["utime"] = fake_utime
+try:
+    ramp_agv = RampAgv()
+    follow_ramp_ignore_window(ramp_agv, 0)
+finally:
+    if previous_utime is None:
+        del sys.modules["utime"]
+    else:
+        sys.modules["utime"] = previous_utime
+
+assert clock[0] >= 2000
+assert ramp_agv.forward_calls == 1
+assert ramp_agv.follow_calls == 200
+assert ramp_agv.stop_checks == 200
+print("Ramp ignore checks passed")
