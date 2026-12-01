@@ -344,6 +344,28 @@ def drive_to_depot(agv):
         sleep_ms(10)
 
 
+def is_ramp_leg(mission):
+    """True if the next leg is along the ramp: up from the box's top edge to upper_1, or
+    down from upper_1 to the box edge. That line has no junctions on it."""
+    return (mission.here, mission.remaining[0]) in (("box_top_edge", "upper_1"),
+                                                     ("upper_1", "box_top_edge"))
+
+
+def drive_ramp(agv):
+    """Along the ramp: line follow for RAMP_IGNORE_MS without looking at the outer sensors,
+    then find the junction at the far end as usual. Prints how long the whole leg took, to
+    tune RAMP_IGNORE_MS. Returns the sides seen there."""
+    start = ticks_ms()
+    agv.forward(FORWARD_SPEED)
+    while ticks_diff(ticks_ms(), start) < RAMP_IGNORE_MS:
+        agv.check_stop_button()
+        agv.follow_line(FORWARD_SPEED)
+        sleep_ms(10)
+    seen = drive_to_junction(agv, lambda: agv.follow_line(FORWARD_SPEED))
+    print("ramp leg took %d ms (RAMP_IGNORE_MS = %d)" % (ticks_diff(ticks_ms(), start), RAMP_IGNORE_MS))
+    return seen
+
+
 def follow_to_end(agv):
     """Follow the branch until the line ends: no line, or a bar across all four sensors
     (e.g. the edge of a depot square), on CONFIRM_READS reads in a row."""
@@ -721,6 +743,8 @@ def _drive(agv, mission):
             else:
                 raise RuntimeError("No depot junction in route")
             looking_for_depot = False
+        elif is_ramp_leg(mission):
+            seen = drive_ramp(agv)
         else:
             seen = drive_to_junction(agv, lambda: agv.follow_line(FORWARD_SPEED))
 
