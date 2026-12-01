@@ -9,8 +9,7 @@ first). Depot occupancy is tracked from drops made during this run, assuming the
 start empty. For each pole, use depot 2 first, depot 1 second, and depot 2 again if both
 have already been used.
 
-Lower floor: grab_test's driving, except that an empty branch moves straight on to the next
-branch of the same rack (ramp_pickup_transition, timings in LOWER_SIDE) instead of a 180.
+Lower floor: grab_test's driving, unchanged.
 
 Upper deck (tuned with upper_test.py, which now just runs this file without the lower
 racks). run() swaps these in for grab_test's own moves, only on the upper racks:
@@ -52,9 +51,7 @@ UPPER_SIDE = {
     "upper_left": {
         # moving on from an EMPTY lane to the next lane of the same rack
         "backout_ms": 1300,           # reverse out of the lane until the axle is on the spine
-        "pivot": "right",             # lanes go W: pivot right to face up the spine (N)
         "pivot_ms": 900,              # 90 degree pivot to face up the spine (pivots right)
-        "lane_sensor": 0,             # outer sensor on the lanes' side (0 = left, 3 = right)
         "after_pivot_back_ms": 650,   # reverse after the pivot, before driving to the next lane
         "turn_in_overshoot_ms": 50,   # keep turning this long after finding the next lane
         # the 180 at the end of a lane (after a grab, or at the last lane of the rack)
@@ -66,9 +63,7 @@ UPPER_SIDE = {
     },
     "upper_right": {
         "backout_ms": 1300,
-        "pivot": "left",
         "pivot_ms": 1100,             # pivots left
-        "lane_sensor": 3,
         "after_pivot_back_ms": 500,
         "turn_in_overshoot_ms": 50,
         "turn_around_back_ms": 500,
@@ -77,33 +72,6 @@ UPPER_SIDE = {
         "spine_turn_blind_ms": 862,   # turns left onto the spine
     },
 }
-
-# ---- lower racks: moving on from an EMPTY branch to the next branch of the same rack ----
-# Same move as upstairs (ramp_pickup_transition). Starting values from lower_turn_test.py;
-# tune on the table. The right rack's lanes go W like upper_left's, the left rack's go E.
-LOWER_SIDE = {
-    "right": {
-        "backout_ms": 800,           # reverse from the branch end until the axle is on the spine
-        "pivot": "right",
-        "pivot_ms": 900,              # pivots right (upper_left, also right, uses 900)
-        "lane_sensor": 0,
-        "after_pivot_back_ms": 300,   # short reverse after the pivot
-        "turn_in _overshoot_ms": 50,
-    },
-    "left": {
-        "backout_ms": 800,
-        "pivot": "left",
-        "pivot_ms": 950,              # pivots left (upper_right, also left, needed 1100)
-        "lane_sensor": 3,
-        "after_pivot_back_ms": 300,
-        "turn_in_overshoot_ms": 50,
-    },
-}
-
-# Every rack with the move between branches, keyed by side as pickup_node takes it
-TRANSITION_SIDE = {}
-TRANSITION_SIDE.update(UPPER_SIDE)
-TRANSITION_SIDE.update(LOWER_SIDE)
 
 
 # A lane on the spine counts once an outer sensor sees a line on this many reads in a row
@@ -132,10 +100,9 @@ ALTERNATE_DEPOT = {
     "right_depot_2_end": "right_depot_1_end",
 }
 
-    # ("left", tuple(range(1, 7))),
-    # ("right", tuple(range(1, 7))),
-
 RACKS = (
+    ("left", tuple(range(1, 7))),
+    ("right", tuple(range(1, 7))),
     ("upper_left", tuple(range(1, UPPER_CROSSINGS + 1))),
     ("upper_right", tuple(range(1, UPPER_CROSSINGS + 1))),
 )
@@ -148,26 +115,18 @@ def pickup_node(side, number):
     return "%s_pickup_%d_end" % (side, number)
 
 
-def spine_junction(side, number):
-    """The spine junction a pickup branch leaves from: "upper_3" or "right_pickup_3"."""
-    if side.startswith("upper_"):
-        return "upper_%d" % number
-    return "%s_pickup_%d" % (side, number)
-
-
 def ramp_transition_plan(current_pickup, next_pickup):
-    """Return (side, branch, pivot) only for the next branch on the same rack (upper or
-    lower)."""
-    suffix = "_end"
-    for side in TRANSITION_SIDE:
-        prefix = pickup_node(side, 0)[:-len("0" + suffix)]   # "upper_left_" / "left_pickup_"
+    """Return (side, branch, turn) only for the next branch on the same upper rack."""
+    for side, turn in (("upper_left", "right"), ("upper_right", "left")):
+        prefix = side + "_"
+        suffix = "_end"
         if current_pickup.startswith(prefix) and current_pickup.endswith(suffix):
             number_text = current_pickup[len(prefix):-len(suffix)]
             if not number_text.isdigit():
                 return None
             number = int(number_text)
             if next_pickup == pickup_node(side, number + 1):
-                return side, number, TRANSITION_SIDE[side]["pivot"]
+                return side, number, turn
     return None
 
 
@@ -303,11 +262,13 @@ def outer_on_line(r):
 
 
 def lane_sensor_on_line(r, side=None):
+    if side == "upper_left":
+        return bool(r[0])
+    if side == "upper_right":
+        return bool(r[3])
     if side is None:
         return outer_on_line(r)
-    if side not in TRANSITION_SIDE:
-        raise ValueError("unknown rack side: " + str(side))
-    return bool(r[TRANSITION_SIDE[side]["lane_sensor"]])
+    raise ValueError("unknown rack side: " + str(side))
 
 
 # ---- upper deck: lane finding and reversing ---------------------------------------------
@@ -370,9 +331,8 @@ def reverse_for(agv, milliseconds):
 
 # ---- upper deck: the move between lanes -------------------------------------------------
 def ramp_pickup_transition(agv, mission):
-    """Move directly from an empty lane to the next lane on the same rack, upper or lower.
-    Returns False (nothing done) when that doesn't apply, so the driver turns around as
-    usual."""
+    """Move directly from an empty upper lane to the next lane on the same rack. Returns
+    False (nothing done) when that doesn't apply, so the driver turns around as usual."""
     if not mission.pickups:
         return False
     plan = ramp_transition_plan(mission.here, mission.pickups[0])
@@ -380,8 +340,8 @@ def ramp_pickup_transition(agv, mission):
         return False
 
     side, branch_number, turn_direction = plan
-    junction = spine_junction(side, branch_number)
-    next_junction = spine_junction(side, branch_number + 1)
+    junction = "upper_%d" % branch_number
+    next_junction = "upper_%d" % (branch_number + 1)
     if (
         len(mission.remaining) < 2
         or mission.remaining[0] != junction
@@ -392,7 +352,7 @@ def ramp_pickup_transition(agv, mission):
     from line_following_test import turn_at_junction
     from utime import sleep_ms, ticks_diff, ticks_ms
 
-    t = TRANSITION_SIDE[side]
+    t = UPPER_SIDE[side]
 
     # 1. Back out of the lane until the axle is on the spine (timed)
     print("ramp (%s): reverse-following for %d ms" % (side, t["backout_ms"]))
@@ -649,9 +609,9 @@ def leave_start_box_carrying(agv, mission, direction):
             continue
         agv.follow_line(FORWARD_SPEED)   # normal line following, junctions NOT detected
 
-        on_line = readings[1] == 1 or readings[2] == 1   # either: follow_line is correcting
+        centred = readings[1] == 1 and readings[2] == 1
         outer_clear = readings[0] == 0 and readings[3] == 0
-        if elapsed >= START_EXIT_IGNORE_MS and on_line and outer_clear:
+        if elapsed >= START_EXIT_IGNORE_MS and centred and outer_clear:
             clear_count += 1
         else:
             clear_count = 0

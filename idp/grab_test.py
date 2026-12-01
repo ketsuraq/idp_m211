@@ -142,12 +142,7 @@ def follow_branch(agv, skip_initial_junction=False):
                 print("box seen at %d mm, carrying on to the end of the line" % mm)
 
         r = agv.read_line_sensor()
-        settling = (skip_initial_junction
-                    and ticks_diff(ticks_ms(), start) < BRANCH_START_IGNORE_MS)
-        if settling:   # just turned in from the spine: no end of line yet, keep going
-            end_count = 0
-            agv.follow_line(FORWARD_SPEED)
-        elif not any(r) or all(r):
+        if not any(r) or all(r):
             end_count += 1
             if end_count >= CONFIRM_READS:
                 agv.stop()
@@ -245,12 +240,12 @@ def leave_start_box(agv, mission):
         # Normal line following, but DO NOT detect junctions
         agv.follow_line(FORWARD_SPEED)
 
-        # Check that we're on the line (either middle sensor: follow_line is still
-        # correcting if only one sees it) and neither outer sensor is touching the box edge
-        on_line = readings[1] == 1 or readings[2] == 1
+        # Check that we're centred on the line and
+        # neither outer sensor is touching the box edge
+        centred = readings[1] == 1 and readings[2] == 1
         outer_clear = readings[0] == 0 and readings[3] == 0
 
-        if elapsed >= START_EXIT_IGNORE_MS and on_line and outer_clear:
+        if elapsed >= START_EXIT_IGNORE_MS and centred and outer_clear:
             clear_count += 1
         else:
             clear_count = 0
@@ -288,13 +283,12 @@ def go_up_ramp(agv, action, wait_for_green_signal=True):
         stop_in_box(agv)
     else:
         turn_at_junction(agv, action, CORNER_LATENCY)
-    # Arm down from here: up the ramp and over the upper deck. collect() only lifts it
-    # after gripping a box (a drop lifts it again too).
-    agv.lower()
     if wait_for_green_signal:
+        agv.lower()      # arm down while waiting at the traffic light
         print("waiting for green")
         wait_for_green(agv)
         print("green: going up the ramp")
+        agv.lift()       # back up before driving, as the rest of the run expects
     else:
         print("IR wait skipped: going up the ramp")
     pass_junction(agv)   # clear the T's arms; the box edge is then the next junction
@@ -316,7 +310,6 @@ def run(agv, mission, wait_for_green_signal=True, ramp_pickup_transition=None):
 def _drive(agv, mission, wait_for_green_signal=True, ramp_pickup_transition=None):
     """Drive the mission from the start box. Same as line_following_test.run, except
     that pickup branches are driven with follow_branch (notes whether there's a box)."""
-    agv.line_side = None   # forget where the line was at the end of the last run
     agv.lift()           # no box yet: arm raised
     agv.open_gripper()   # and gripper open, ready to close on the first box
     start = ticks_ms()

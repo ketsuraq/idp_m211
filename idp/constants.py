@@ -7,7 +7,7 @@ TURN_SPEED = 80
 CORRECTION_DIFF = 30   # steering strength when line following; must stay below the driving speed
 LEFT_SPEED_MULTIPLIER = 1   # left wheel is weaker: every left wheel speed is multiplied by this
 
-TURN_TIME = 60 / TURN_SPEED   # blind part of a junction turn (gets the sensors off the old line)
+TURN_TIME = 55 / TURN_SPEED   # blind part of a junction turn (gets the sensors off the old line)
 
 APPROACH_SPEED = 50
 APPROACH_TIME = 1
@@ -33,7 +33,7 @@ TURN_ALIGN_SETTLE_MS = 0    # keep turning after the middle sensors confirm the 
 START_FOLLOW_MS = 2000
 
 # Turning around at the end of a branch, instead of reversing out (see docs/turnaround_test.md)
-TURN_AROUND_BACK_MS = 35000 / FORWARD_SPEED            # pickups only: back up (line following) this long first
+TURN_AROUND_BACK_MS = 40000 / FORWARD_SPEED            # pickups only: back up (line following) this long first
 TURN_AROUND_SPEED = TURN_SPEED * 2   # spin at double speed
 TURN_AROUND_BLIND_TIME = TURN_TIME * 3.6 / 2   # blind part of the spin, halved for the double speed
 TURN_AROUND_TIMEOUT_MS = 30000       # keep spinning to search for the line this long before giving up
@@ -42,11 +42,6 @@ DEPOT_GAP_MS = 100000 / FORWARD_SPEED
 BETWEEN_PICKUP_BACK_MS = 25000 / FORWARD_SPEED
 
 START_EXIT_IGNORE_MS = 2000
-
-# After turning straight into the next lane (no 180), drive this long before an end of
-# line (all black or all white) counts as the branch end. The turn can leave the sensors
-# over the spine or just off the lane. Must be shorter than driving the shortest lane.
-BRANCH_START_IGNORE_MS = 500
 
 
 # Start/stop button
