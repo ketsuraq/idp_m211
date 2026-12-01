@@ -499,7 +499,7 @@ def skip_lane_passed_in_turn(agv, mission):
     (towards the ramp). The turn carries the sensors past lane N-1 on the table, so count
     it now: the robot then waits for one lane fewer before the ramp.
     Not if an outer sensor is on a line after the turn: then the sensors stopped ON that
-    lane, and the driver's back_off_line reverses off it so it is counted normally."""
+    lane, and the driver counts it normally as it drives forwards over it."""
     here = mission.here or ""
     if not (here.startswith("upper_") and here[len("upper_"):].isdigit()):
         return                              # not a spine junction ("upper_3")

@@ -26,7 +26,7 @@ APPROACH_TIME = 1
 CORNER_LATENCY = 55 / FORWARD_SPEED  # Time to walk forward after a corner before starting to turn to account for difference in position of wheel and sensors
 
 # Turns while carrying a box to a depot, outside the upper pickup area.
-CARRYING_PRETURN_MS = 300
+CARRYING_PRETURN_MS = 250
 CARRYING_FORWARD_MS = 400
 CARRYING_TURN_BLIND_MS = 300
 

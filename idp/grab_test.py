@@ -24,7 +24,7 @@ from print_log import log_print as print   # every print is also kept in a log (
 from agv import AGV
 from constants import *
 from line_following_test import (
-    back_off_line, check_timeout, drive_to_depot, drive_to_junction, follow_to_end,
+    check_timeout, drive_to_depot, drive_to_junction, follow_to_end,
     pass_junction,
     recheck, reverse_out_of_depot, stop_in_box, turn_around, turn_at_junction,
     wait_for_green,
@@ -440,9 +440,14 @@ def _drive(agv, mission, wait_for_green_signal=True, ramp_pickup_transition=None
                 turn_at_junction(agv, action, latency=0)   # axle already over the junction
                 out_of_branch = True
 
-        # A turn out of a branch can leave an outer sensor on the next line: back off it
+        # A turn out of a branch can leave an outer sensor on the next line. Don't back off
+        # it: just set off forwards. drive_to_junction then counts that line straight away,
+        # and recheck keeps driving forwards while it adds up the sides. The motors must be
+        # running here: turn_at_junction ends stopped, and drive_to_junction only calls
+        # drive() when no line is seen, so without this the robot would sit still on the
+        # line and recheck could report the wrong sides (a MissionError).
         if out_of_branch:
-            back_off_line(agv)
+            agv.forward(FORWARD_SPEED)
 
         if looking_for_depot:
             seen = drive_to_depot(agv)
