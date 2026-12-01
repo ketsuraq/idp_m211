@@ -131,9 +131,10 @@ ALTERNATE_DEPOT = {
     "right_depot_2_end": "right_depot_1_end",
 }
 
+    # ("left", tuple(range(1, 7))),
+    # ("right", tuple(range(1, 7))),
+
 RACKS = (
-    ("left", tuple(range(1, 7))),
-    ("right", tuple(range(1, 7))),
     ("upper_left", tuple(range(1, UPPER_CROSSINGS + 1))),
     ("upper_right", tuple(range(1, UPPER_CROSSINGS + 1))),
 )

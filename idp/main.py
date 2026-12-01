@@ -48,7 +48,6 @@ def main():
             agv.stop()
             agv.stop_mission_lights()   # run() already does this; kept in case run() never started
             agv.mission_running = False
-            agv.lower()                 # end of the run (home, stop button or error): arm down
 
             print("Finished in state", mission.state)
             print("Delivered:", mission.delivered)

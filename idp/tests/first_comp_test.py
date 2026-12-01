@@ -8,8 +8,12 @@ from first_comp import (
     HOME_AT_S, FirstCompMission, is_depot_entry_target, lane_sensor_on_line,
     pickup_node, ramp_transition_plan, run, spine_junction, upper_turnaround_direction,
 )
+<<<<<<< HEAD
 from state_machine import expected_sides, route
 from upper_test import UpperMission
+=======
+from state_machine import expected_sides
+>>>>>>> parent of dc50416 (Gipper logic done, issues with line following)
 
 
 def arrive_at_branch_end(mission):
@@ -31,11 +35,9 @@ def finish_depot(mission):
 
 
 mission = FirstCompMission()
-assert len(mission.pickups) == 24          # lower left, lower right, upper left, upper right
-assert mission.pickups[0] == pickup_node("left", 1)
-assert mission.pickups[6] == pickup_node("right", 1)
-assert mission.pickups[12] == pickup_node("upper_left", 1)
-assert mission.pickups[18] == pickup_node("upper_right", 1)
+assert len(mission.pickups) == 12
+assert mission.pickups[0] == pickup_node("upper_left", 1)
+assert mission.pickups[6] == pickup_node("upper_right", 1)
 assert mission.pickups[-1] == pickup_node("upper_right", 6)
 assert lane_sensor_on_line([1, 0, 0, 0], "upper_left")
 assert not lane_sensor_on_line([1, 0, 0, 0], "upper_right")
@@ -85,17 +87,14 @@ for side, pivot, turn_in in (("left", "left", "right"), ("right", "right", "left
     assert mission.on_junction(expected_sides(mission.remaining[0], mission.heading)) == turn_in
     assert mission.expecting_line_end() and mission.remaining[0] == pickup_node(side, 2)
 
-# The rack scenarios below start upstairs: UpperMission is FirstCompMission without the
-# lower racks (upper_test.py).
 # Empty branches keep the scan in the current rack; the next rack follows branch 6.
-mission = UpperMission()
 for number in range(1, 7):
     assert arrive_at_branch_end(mission) == pickup_node("upper_left", number)
     finish_pickup(mission)
 assert mission.pickups[0] == pickup_node("upper_right", 1)
 
 # A successful delivery skips the rest of that rack and starts the next rack.
-mission = UpperMission()
+mission = FirstCompMission()
 assert arrive_at_branch_end(mission) == pickup_node("upper_left", 1)
 finish_pickup(mission, box_found=True, polarity="N")
 assert mission.state == "TO_DEPOT"
@@ -107,7 +106,7 @@ assert mission.pickups[0] == pickup_node("upper_right", 1)
 assert mission.checked == [pickup_node("upper_left", 1)]
 
 # Same-pole deliveries use the alternate depot across the two scanned racks.
-mission = UpperMission()
+mission = FirstCompMission()
 for expected_depot in (
     "right_depot_2_end",
     "right_depot_1_end",
@@ -118,20 +117,20 @@ for expected_depot in (
     finish_depot(mission)
 
 # When both depots are occupied, the first is reused.
-mission = UpperMission()
+mission = FirstCompMission()
 mission.occupied_depots.update(("right_depot_2_end", "right_depot_1_end"))
 arrive_at_branch_end(mission)
 finish_pickup(mission, box_found=True, polarity="S")
 assert mission.remaining[-1] == "right_depot_2_end"
 
 # An unread-pole box left by Grab Test is treated as not taken, so scan the same rack.
-mission = UpperMission()
+mission = FirstCompMission()
 assert arrive_at_branch_end(mission) == pickup_node("upper_left", 1)
 finish_pickup(mission, box_found=False)
 assert mission.pickups[0] == pickup_node("upper_left", 2)
 
 # Nothing taken on the last rack: go home instead of stopping upstairs.
-mission = UpperMission(clock=lambda: 0)
+mission = FirstCompMission(clock=lambda: 0)
 mission.pickups = [pickup_node("upper_right", 6)]
 mission.here = "upper_6"
 mission.heading = "E"
@@ -143,7 +142,7 @@ assert mission.remaining[-1] == "start"
 
 # Time up at an empty branch: go home.
 now = [0]
-mission = UpperMission(clock=lambda: now[0])
+mission = FirstCompMission(clock=lambda: now[0])
 arrive_at_branch_end(mission)
 now[0] = HOME_AT_S
 finish_pickup(mission)
@@ -152,7 +151,7 @@ assert mission.pickups == []
 
 # Time up while picking up a box: deliver it first, then go home.
 now = [0]
-mission = UpperMission(clock=lambda: now[0])
+mission = FirstCompMission(clock=lambda: now[0])
 arrive_at_branch_end(mission)
 now[0] = HOME_AT_S
 finish_pickup(mission, box_found=True, polarity="N")
