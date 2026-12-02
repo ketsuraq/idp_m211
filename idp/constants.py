@@ -60,7 +60,7 @@ START_EXIT_IGNORE_MS = 2000
 # seam or a tilt on the slope counting as a junction. Set it a little below the shortest
 # "ramp leg took ... ms" printed on a real run: too high and the robot drives past
 # upper_1 / the box edge without noticing it. 0 = off (every reading counts, as before).
-RAMP_IGNORE_MS = 2000
+RAMP_IGNORE_MS = 1500
 
 
 # Start/stop button
@@ -92,8 +92,13 @@ AMBER_FLASH_MS = 500        # half a flash cycle: 500 ms on, 500 ms off = 1 flas
     # agv.hw.height_servo.set_angle(...) / agv.hw.gripper_servo.set_angle(...) from the REPL.
 HEIGHT_DOWN_ANGLE = 75         # height servo: gripper lowered to box level
 HEIGHT_UP_ANGLE = 20          # height servo: carrying, 20 degrees above HEIGHT_DOWN_ANGLE. Rule: the box can't be lifted more than 30 mm
-GRIPPER_OPEN_ANGLE = 120        # gripper servo: jaws open, wide enough to go round the box
-GRIPPER_CLOSED_ANGLE = 50     # gripper servo: holding the box. Too far may strain the servo or crush the box
+# Gripper servo, separately for the lower floor (BOTTOM) and the upper deck (TOP).
+# OPEN: jaws open, wide enough to go round the box. Higher = wider.
+# CLOSED: holding the box. Too far may strain the servo or crush the box.
+GRIPPER_OPEN_ANGLE_BOTTOM = 130
+GRIPPER_OPEN_ANGLE_TOP = 110       # set at the start T before going up the ramp
+GRIPPER_CLOSED_ANGLE_BOTTOM = 50
+GRIPPER_CLOSED_ANGLE_TOP = 50
 SERVO_MOVE_MS = 500           # wait after each servo command so it reaches the angle before the next step. Too short = next move starts early; too long = wastes time
 
 

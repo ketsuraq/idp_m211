@@ -113,7 +113,7 @@ class GrabMission(Mission):
 
 
 # ---- sensing ----------------------------------------------------------------------
-def follow_branch(agv, skip_initial_junction=False):
+def follow_branch(agv, skip_initial_junction=False, overrun_ms=0):
     """Follow the branch to the end of the line (no line, or a bar across all four
     sensors, on CONFIRM_READS reads in a row), watching for a box on the way.
     A box counts once the distance is below BOX_DETECT_MM on BOX_CONFIRM_READS reads in
@@ -121,7 +121,9 @@ def follow_branch(agv, skip_initial_junction=False):
     same place. After a ramp transition, skip the junction bar before checking for the
     branch end. Returns (found, mm): mm is the reading that confirmed the box, or None.
     Speed: FORWARD_SPEED at first, then BRANCH_SPEED once BRANCH_FAST_MS has passed or
-    the box is seen, whichever is first (see constants.py)."""
+    the box is seen, whichever is first (see constants.py).
+    overrun_ms: if a box was seen, keep driving straight this long past the end before
+    stopping, without stopping in between (0, the default: stop at the end as before)."""
     end_count = 0
     box_count = 0
     found_mm = None
@@ -163,6 +165,11 @@ def follow_branch(agv, skip_initial_junction=False):
         if not any(r) or all(r):
             end_count += 1
             if end_count >= CONFIRM_READS:
+                if found_mm is not None and overrun_ms > 0:
+                    # Straight on at the current speed, straight from the last command
+                    print("branch end: nudging forward %d ms" % overrun_ms)
+                    agv.forward(drive_settings()[0])
+                    agv.interruptible_sleep(overrun_ms)
                 agv.stop()
                 return found_mm is not None, found_mm
         else:
@@ -184,7 +191,7 @@ def no_pole_nearest_depot(agv, station):
     """No pole found: take the box anyway. GrabMission sends a box with no polarity to the
     nearest depot on this side. Returns (polarity, taken)."""
     print("COLLECT at", station, ": no pole, taking it to the nearest depot")
-    agv.close_gripper()
+    agv.close_gripper(top=station.startswith("upper_"))
     return None, True
 
 
@@ -203,7 +210,7 @@ def collect(agv, station):
     upper_pickup = station.startswith("upper_")
     if upper_pickup:
         agv.lower()
-    agv.close_gripper()
+    agv.close_gripper(top=upper_pickup)
     if upper_pickup:
         agv.lift()
     return pole, True

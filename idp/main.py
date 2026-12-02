@@ -45,7 +45,13 @@ def main():
         # runs the finally below (motors off) and then reaches the dump at the bottom
 
         except Exception as e:
-            print("Error:", e)
+            # Type and traceback too: some errors (e.g. the distance sensor's TimeoutError)
+            # have an empty message. Written to a string first so it goes into the print log.
+            import io, sys
+            trace = io.StringIO()
+            sys.print_exception(e, trace)
+            print("Error: %s: %s" % (type(e).__name__, e))
+            print(trace.getvalue())
 
         finally:
             # Always stop motors, and switch every LED off

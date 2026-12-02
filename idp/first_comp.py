@@ -52,29 +52,41 @@ HOME_AT_S = 240
 UPPER_SIDE = {
     "upper_left": {
         # moving on from an EMPTY lane to the next lane of the same rack
-        "backout_ms": 1000,           # reverse out of the lane until the axle is on the spine
+        "backout_ms": 1200,           # reverse out of the lane until the axle is on the spine
         "pivot_ms": 600,              # 90 degree pivot to face up the spine (pivots right)
         "after_pivot_back_ms": 500,   # reverse after the pivot, before driving to the next lane
         "turn_in_overshoot_ms": 20,   # keep turning this long after finding the next lane
         # the 180 at the end of a lane (after a grab, or at the last lane of the rack)
         "turn_around_back_ms": 400,   # back up before the spin
-        "turn_around_blind_ms": 1200, # blind part of the spin: RAISE if it stops on another line
+        "turn_around_blind_ms": 1300, # blind part of the spin: RAISE if it stops on another line
         "turn_around_direction": "right",   # prior direction for empty-lane fallback
         # turning out of a lane onto the spine, heading down to the ramp (turns right)
         "spine_turn_blind_ms": 550,   # blind part of the turn (was the shared TURN_TIME)
+        # after the 180 with a box: reverse (steering, no lane counting) in case the spin
+        # overturned and carried the sensors past the spine. Too short = still past the
+        # spine after an overturn; too long = backs far into the lane after a normal turn.
+        "post_pickup_back_ms": 300,
     },
     "upper_right": {
-        "backout_ms": 1000,
-        "pivot_ms": 1000,              # pivots left
+        "backout_ms": 1200,
+        "pivot_ms": 750,              # pivots left
         "after_pivot_back_ms": 450,
         "turn_in_overshoot_ms": 20,
         "turn_around_back_ms": 400,
         "turn_around_blind_ms": 1200,
         "turn_around_direction": "left",
         "spine_turn_blind_ms": 700,   # turns left onto the spine
+        "post_pickup_back_ms": 300,
     },
 }
 
+
+# Upper deck, after picking up a box (empty lanes are unaffected):
+#   True  = reverse out of the lane (steering on its line) until the outer sensors find the
+#           spine, then a normal corner turn onto it (reverse_to_spine).
+#   False = back up, spin 180 and blind-reverse, as before (the turn_around_* and
+#           post_pickup_back_ms values in UPPER_SIDE).
+REVERSE_OUT_WITH_BOX = True
 
 # A lane on the spine counts once an outer sensor sees a line on this many reads in a row
 # (reads are LANE_READ_MS apart). Higher risks missing a lane crossed quickly.
@@ -96,6 +108,11 @@ HARD_CORRECTION_DIFF = 60       # inner wheel slowed by this much (normal steeri
 HARD_CORRECT_TIMEOUT_MS = 3000  # curve this long without finding the line = stop with an error
 START_BOX_EXIT_LIMIT_MS = 3000  # same give-up time as grab_test.leave_start_box (time spent
                                 # hard correcting is added on top)
+
+# At the end of a branch with a box, keep driving forwards this long (ms) before stopping to
+# grab, without stopping in between. Higher = the robot ends closer to / further into the
+# box; 0 = stop at the end of the line as grab_test does.
+BOX_NUDGE_MS = 120
 
 ALTERNATE_DEPOT = {
     "left_depot_2_end": "left_depot_1_end",
@@ -329,6 +346,44 @@ def reverse_for(agv, milliseconds):
         agv.reverse_follow_line(BACKWARD_SPEED)
         sleep_ms(10)
     agv.stop()
+
+
+def reverse_to_spine(agv):
+    """Reverse out of an upper lane, steering on the lane line without pausing, until an
+    outer sensor sees the spine on LANE_CONFIRM_READS reads in a row, then stop. First waits
+    for the outer sensors to be clear (a bar at the lane end may be under them).
+    The sensors are ahead of the axle, so with the sensors on the spine the axle is past it
+    by the corner-latency distance: a normal corner turn (walk forward CORNER_LATENCY, then
+    pivot) puts the axle back over the spine. Returns the sides seen."""
+    from line_following_test import check_timeout, sides
+    from utime import sleep_ms, ticks_ms
+
+    print("reverse out: reversing to the spine")
+    agv.backward(BACKWARD_SPEED)
+    start = ticks_ms()
+    clear = 0
+    while clear < LANE_CONFIRM_READS:          # 1. outer sensors clear of the lane end
+        agv.check_stop_button()
+        r = agv.read_line_sensor()
+        clear = clear + 1 if not outer_on_line(r) else 0
+        steer_backward(agv, r)
+        check_timeout(agv, start, "the outer sensors to clear (reversing out)")
+        sleep_ms(LANE_READ_MS)
+
+    count = 0
+    while count < LANE_CONFIRM_READS:          # 2. the spine
+        agv.check_stop_button()
+        r = agv.read_line_sensor()
+        if outer_on_line(r):
+            count += 1                         # keep the current motor command over the spine
+        else:
+            count = 0
+            steer_backward(agv, r)
+        check_timeout(agv, start, "the spine (reversing out)")
+        sleep_ms(LANE_READ_MS)
+    agv.stop()
+    print("reverse out: spine found:", r)
+    return sides(r)
 
 
 # ---- upper deck: the move between lanes -------------------------------------------------
@@ -655,8 +710,12 @@ def run(agv, mission):
     original_back_out_and_lower = grab_test.back_out_and_lower
     original_drive_to_junction = grab_test.drive_to_junction
     original_leave_start_box = grab_test.leave_start_box
+    original_follow_branch = grab_test.follow_branch
     # Direction of the carrying turn at the start T, for the box exit (None: no such turn)
     box_turn = {"direction": None}
+    # REVERSE_OUT_WITH_BOX: "seen" = sides found when reversing onto the spine (handed to
+    # the driver as the junction, then None); "turn" = the turn onto the spine is still due
+    reverse_out = {"seen": None, "turn": False}
 
     def leave_start_box(agv, mission):
         direction = box_turn["direction"]
@@ -666,6 +725,10 @@ def run(agv, mission):
         else:
             original_leave_start_box(agv, mission)      # no box: unchanged
 
+    def follow_branch(agv, skip_initial_junction=False):
+        # Every rack: nudge forward BOX_NUDGE_MS at the end when a box was seen
+        return original_follow_branch(agv, skip_initial_junction, overrun_ms=BOX_NUDGE_MS)
+
     def go_up_ramp(agv, action, wait_for_green_signal=True):
         from utime import ticks_ms
 
@@ -673,6 +736,11 @@ def run(agv, mission):
             grab_test.stop_in_box(agv)
         else:
             grab_test.turn_at_junction(agv, action, CORNER_LATENCY)
+
+        # Stopped at the T, about to go up for a pickup: open to the upper-deck angle (the
+        # gripper was last opened on the lower floor, at the start or a drop)
+        if mission.state == "TO_PICKUP":
+            agv.open_gripper(top=True)
 
         if wait_for_green_signal:
             agv.lower()
@@ -686,21 +754,45 @@ def run(agv, mission):
         grab_test.pass_junction(agv)
         follow_ramp_ignore_window(agv, ramp_start)
 
+        # The ignore window carried the robot over the start box's top edge unseen. Count
+        # it now, so the first outer line seen after the window is upper_1 (otherwise the
+        # first lane is taken for the box edge and every lane is off by one).
+        # Assumes RAMP_IGNORE_MS is long enough to get past the box edge.
+        if mission.remaining and mission.remaining[0] == "box_top_edge":
+            action = mission.on_junction(expected_sides("box_top_edge", mission.heading))
+            if action != "straight":
+                raise RuntimeError("expected straight on at box_top_edge, got " + action)
+            print("ramp: ignore window over, box_top_edge counted - next line is upper_1")
+
     def drive_to_junction(agv, drive):
+        if reverse_out["seen"]:              # already stopped on the spine: report it
+            seen = reverse_out["seen"]
+            reverse_out["seen"] = None
+            return seen
         if heading_down_to_ramp(mission):    # down the spine: find the ramp by timing
             return drive_to_ramp_bottom(agv, mission)
         return original_drive_to_junction(agv, drive)   # anywhere else: unchanged
 
     def back_out_and_lower(agv):
         side = rack_side(mission.here)
-        if side:
+        if side and REVERSE_OUT_WITH_BOX:      # only called with a box
+            reverse_out["seen"] = reverse_to_spine(agv) or "both"
+            reverse_out["turn"] = True
+        elif side:
             upper_back_out(agv, side)
         else:
             original_back_out_and_lower(agv)         # anywhere else: unchanged
 
     def turn_at_junction(agv, direction, latency=CORNER_LATENCY, settle_ms=TURN_ALIGN_SETTLE_MS):
         side = spine_turn_side(mission, direction)
-        if side:   # out of an upper lane onto the spine: this rack's blind time
+        if reverse_out["turn"]:
+            # Reversed out, so still facing into the lane: the mission's turn (worked out
+            # as if it had spun 180) is the other way round for the robot
+            reverse_out["turn"] = False
+            physical = "left" if direction == "right" else "right"
+            print("reverse out: turning %s onto the spine" % physical)
+            original_turn_at_junction(agv, physical, CORNER_LATENCY, settle_ms)
+        elif side:   # out of an upper lane onto the spine: this rack's blind time
             upper_spine_turn(agv, direction, latency,
                              UPPER_SIDE[side]["spine_turn_blind_ms"], settle_ms)
         elif (
@@ -727,11 +819,22 @@ def run(agv, mission):
 
     def turn_around(agv, back_up=True):
         side = rack_side(mission.here)
-        if side:
+        if side and reverse_out["turn"]:
+            # Already reversed out onto the spine: no spin. The driver still flips the
+            # mission's heading, so the map works out the turn as if it had spun.
+            print("reverse out: skipping the 180")
+        elif side:
             direction = upper_turnaround_direction(
                 mission.here, box_picked_up=not back_up
             )
             upper_turn_around(agv, side, direction, back_up)
+            if not back_up:   # a box was picked up: undo a possible overturn past the spine
+                ms = UPPER_SIDE[side]["post_pickup_back_ms"]
+                print("turn around (%s): blind reverse for %d ms" % (side, ms))
+                reverse_steering_for(agv, ms)
+                # Set off forwards: if the reverse stopped with the spine under the
+                # sensors, drive_to_junction would never send a drive command
+                agv.forward(FORWARD_SPEED)
         else:
             original_turn_around(agv, back_up)       # anywhere else: unchanged
 
@@ -741,6 +844,7 @@ def run(agv, mission):
     grab_test.turn_around = turn_around
     grab_test.drive_to_junction = drive_to_junction
     grab_test.leave_start_box = leave_start_box
+    grab_test.follow_branch = follow_branch
     try:
         return grab_test.run(
             agv,
@@ -755,6 +859,7 @@ def run(agv, mission):
         grab_test.back_out_and_lower = original_back_out_and_lower
         grab_test.drive_to_junction = original_drive_to_junction
         grab_test.leave_start_box = original_leave_start_box
+        grab_test.follow_branch = original_follow_branch
 
 
 

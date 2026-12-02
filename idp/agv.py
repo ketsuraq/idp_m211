@@ -236,14 +236,16 @@ class AGV:
         self.hw.height_servo.set_angle(HEIGHT_UP_ANGLE)
         sleep_ms(SERVO_MOVE_MS)
 
-    def open_gripper(self):
-        """Open the jaws."""
-        self.hw.gripper_servo.set_angle(GRIPPER_OPEN_ANGLE)
+    def open_gripper(self, top=False):
+        """Open the jaws. top=True uses the upper-deck angle, otherwise the lower floor's."""
+        self.hw.gripper_servo.set_angle(
+            GRIPPER_OPEN_ANGLE_TOP if top else GRIPPER_OPEN_ANGLE_BOTTOM)
         sleep_ms(SERVO_MOVE_MS)
 
-    def close_gripper(self):
-        """Close the jaws on the box."""
-        self.hw.gripper_servo.set_angle(GRIPPER_CLOSED_ANGLE)
+    def close_gripper(self, top=False):
+        """Close the jaws on the box. top=True uses the upper-deck angle."""
+        self.hw.gripper_servo.set_angle(
+            GRIPPER_CLOSED_ANGLE_TOP if top else GRIPPER_CLOSED_ANGLE_BOTTOM)
         sleep_ms(SERVO_MOVE_MS)
 
     def grab(self):
